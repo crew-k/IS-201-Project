@@ -1,0 +1,297 @@
+/* A clean alpine-inspired style for the existing skiing page. */
+
+:root {
+    color-scheme: light;
+    --ink: #173047;
+    --muted: #526a7d;
+    --blue: #176b87;
+    --blue-dark: #104e68;
+    --ice: #eef6f8;
+    --line: #d8e5e9;
+    --paper: #ffffff;
+    --shadow: 0 16px 40px rgba(23, 48, 71, 0.12);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 1.5rem;
+}
+
+body {
+    margin: 0;
+    background: linear-gradient(180deg, #f4f9fa 0, #eaf3f5 100%);
+    color: var(--ink);
+    font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+}
+
+.main-header {
+    position: relative;
+    display: grid;
+    min-height: min(72vh, 620px);
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+    background: #6d94a5;
+}
+
+.main-header::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(9, 30, 46, 0.04) 20%, rgba(9, 30, 46, 0.66) 100%);
+    content: "";
+}
+
+.main-header img {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 52%;
+}
+
+.main-header h1 {
+    width: min(1120px, calc(100% - 3rem));
+    margin: auto auto 2.5rem;
+    color: var(--paper);
+    font-size: clamp(3.5rem, 10vw, 7.5rem);
+    font-weight: 800;
+    letter-spacing: -0.065em;
+    line-height: 0.95;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
+}
+
+div.header,
+.ikon,
+.dashboard-section {
+    width: min(1120px, calc(100% - 2rem));
+    margin: 2.5rem auto;
+    border: 1px solid rgba(216, 229, 233, 0.9);
+    border-radius: 24px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+}
+
+div.header {
+    padding: clamp(1.25rem, 4vw, 2.75rem);
+    text-align: center;
+}
+
+.dashboard-section {
+    padding: clamp(1.25rem, 4vw, 2.75rem);
+}
+
+.dashboard-section > h2 {
+    margin: 0 0 1.4rem;
+    padding-bottom: 1.1rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-size: clamp(1.65rem, 4vw, 2.35rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    text-align: left;
+}
+
+.dashboard-section .tableauPlaceholder {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--ice);
+    box-shadow: 0 8px 24px rgba(23, 48, 71, 0.1);
+}
+
+.dashboard-section .tableauPlaceholder noscript img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: inherit;
+}
+
+.dashboard-section .tableauPlaceholder iframe {
+    display: block;
+    max-width: 100%;
+    margin: 0 auto;
+    border: 0;
+    border-radius: inherit;
+}
+
+.header h2,
+.ikon h2 {
+    margin: 0 0 1.4rem;
+    color: var(--ink);
+    font-size: clamp(1.65rem, 4vw, 2.35rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+}
+
+.header iframe {
+    display: block;
+    width: min(100%, 800px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    margin: 0 auto;
+    border: 0;
+    border-radius: 16px;
+    background: var(--ice);
+    box-shadow: 0 8px 24px rgba(23, 48, 71, 0.14);
+}
+
+.ikon {
+    padding: clamp(1.25rem, 4vw, 2.75rem);
+}
+
+.ikon > h2 {
+    padding-bottom: 1.1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.ikon ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: state;
+}
+
+.ikon li.state {
+    min-width: 0;
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: linear-gradient(145deg, #fff 0%, #f8fbfc 100%);
+    color: var(--ink);
+    font-size: 1.05rem;
+    font-weight: 700;
+    counter-increment: state;
+}
+
+.ikon li.state::before {
+    display: inline-grid;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin-right: 0.55rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ice);
+    color: var(--blue-dark);
+    content: counter(state);
+    font-size: 0.8rem;
+    font-weight: 800;
+    vertical-align: 0.08rem;
+}
+
+.ikon ul.resort {
+    display: grid;
+    gap: 0.28rem;
+    margin: 0.75rem 0 0;
+    padding: 0 0 0 2.35rem;
+    color: var(--muted);
+    font-size: 0.96rem;
+    font-weight: 450;
+    list-style: none;
+}
+
+.ikon ul.resort li {
+    position: relative;
+}
+
+.ikon ul.resort li::before {
+    position: absolute;
+    left: -1rem;
+    color: var(--blue);
+    content: "•";
+    font-weight: 800;
+}
+
+.ikon > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    margin: 1.75rem 0 0;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--blue);
+    border-radius: 999px;
+    background: var(--blue);
+    color: var(--paper);
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.ikon > a + a {
+    margin-left: 0.55rem;
+}
+
+.ikon > a:hover {
+    transform: translateY(-2px);
+    border-color: var(--blue-dark);
+    background: var(--blue-dark);
+}
+
+.ikon > a:focus-visible {
+    outline: 3px solid #f2bd58;
+    outline-offset: 3px;
+}
+
+.ikon > a.right-justify {
+    float: right;
+}
+
+@media (max-width: 680px) {
+    .main-header {
+        min-height: 56vh;
+    }
+
+    .main-header h1 {
+        width: calc(100% - 2rem);
+        margin-bottom: 1.75rem;
+    }
+
+    div.header,
+    .ikon,
+    .dashboard-section {
+        width: calc(100% - 1.25rem);
+        margin: 1.25rem auto;
+        border-radius: 18px;
+    }
+
+    .ikon ol {
+        grid-template-columns: 1fr;
+    }
+
+    .ikon > a.right-justify {
+        float: none;
+    }
+
+    .ikon > a + a {
+        margin-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+    }
+}

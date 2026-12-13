@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Powder Flip — Ski Stunt Game</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #a8dff2; color: #10243b; font: 16px system-ui, sans-serif; user-select: none; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #hud { position: fixed; top: 16px; left: 16px; min-width: 240px; padding: 12px 16px; border-radius: 14px; background: #ffffffdf; box-shadow: 0 4px 18px #1233; line-height: 1.5; }
+    #backLink { display: inline-flex; align-items: center; margin-bottom: 8px; padding: 6px 10px; border: 1px solid #afc6d4; border-radius: 9px; background: #eff8fc; color: #17365a; font-size: 13px; font-weight: 700; line-height: 1.3; text-decoration: none; }
+    #backLink:hover { background: #d7f2ff; }
+    #backLink:focus-visible { outline: 3px solid #ef704b; outline-offset: 2px; }
+    #title { font-weight: 800; font-size: 20px; }
+    #help { color: #40566c; font-size: 13px; }
+    #levelPicker { margin: 7px 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+    #levelSelect { max-width: 190px; padding: 6px 9px; border: 1px solid #afc6d4; border-radius: 8px; color: #17365a; background: white; font: inherit; }
+    #progressTrack { height: 6px; margin-top: 7px; overflow: hidden; border-radius: 9px; background: #d8e8ef; }
+    #progressBar { width: 0; height: 100%; border-radius: inherit; background: #ef704b; transition: width .12s linear; }
+    #buttons { position: fixed; bottom: 22px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; padding: 0 10px; }
+    button { min-width: 66px; padding: 14px 16px; border: 0; border-radius: 15px; background: #ffffffdf; color: #10243b; font: 700 15px system-ui, sans-serif; box-shadow: 0 4px 14px #1234; touch-action: none; }
+    button:active { background: #d7f2ff; transform: translateY(2px); }
+    #message { display: none; position: fixed; top: 42%; width: 100%; text-align: center; font-size: clamp(27px, 5vw, 48px); font-weight: 900; text-shadow: 0 2px white; pointer-events: none; }
+    #message small { font-size: 16px; }
+    @media (max-width: 560px) { #hud { top: 8px; left: 8px; padding: 9px 11px; } #help { max-width: 230px; } #buttons { bottom: 12px; gap: 6px; } button { min-width: 0; flex: 1; padding: 13px 6px; font-size: 13px; } }
+    @media (min-width: 800px) { #buttons { opacity: .78; } }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <a id="backLink" href="fromscratch.html">← Back to Skiing</a>
+    <div id="title">⛷ Powder Flip</div>
+    <label id="levelPicker">Trail <select id="levelSelect" aria-label="Choose a ski trail"></select></label>
+    <div>Score: <b id="score">0</b> &nbsp; Best: <b id="best">0</b></div>
+    <div id="distance">0 m to the finish</div>
+    <div id="progressTrack"><div id="progressBar"></div></div>
+    <div id="help">↑ accelerate · ↓ brake · Space jump · ← → spin · R restart</div>
+  </div>
+  <div id="message"></div>
+  <div id="buttons">
+    <button data-key="ArrowDown">Brake</button>
+    <button data-key="ArrowLeft">⟲ Spin</button>
+    <button data-key="Space">Jump</button>
+    <button data-key="ArrowRight">Spin ⟳</button>
+    <button data-key="ArrowUp">Go</button>
+  </div>
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const messageEl = document.getElementById('message');
+  const levelSelect = document.getElementById('levelSelect');
+  const distanceEl = document.getElementById('distance');
+  const progressBar = document.getElementById('progressBar');
+
+  // Each trail is built from hand-shaped slope points. Gaps between sections
+  // are intentional: carry speed, jump, and land on the next snow platform.
+  const LEVELS = [
+    {
+      name: 'Bunny Bowl', skyTop: '#74c9ee', skyBottom: '#e9faff', far: '#bad8e5', near: '#94bfd2', length: 5000,
+      sections: [
+        [[0,.75],[180,.70],[340,.60],[470,.63],[620,.80],[780,.77],[950,.56],[1100,.59],[1260,.78]],
+        [[1430,.70],[1600,.66],[1770,.80],[1930,.75],[2110,.54],[2280,.60],[2440,.80]],
+        [[2610,.73],[2800,.68],[2970,.52],[3120,.57],[3310,.80],[3500,.75],[3690,.55],[3840,.61],[4020,.79],[4230,.72],[4430,.58],[4620,.65],[4800,.78],[5000,.74]]
+      ]
+    },
+    {
+      name: 'Pine Ridge', skyTop: '#70b9d8', skyBottom: '#e5f3f7', far: '#a7c3cf', near: '#7198aa', length: 5000,
+      sections: [
+        [[0,.77],[190,.72],[340,.55],[490,.60],[650,.86],[830,.82],[1010,.52],[1160,.58],[1320,.83]],
+        [[1520,.74],[1700,.64],[1880,.53],[2040,.58],[2200,.87],[2380,.80],[2560,.50],[2720,.55],[2880,.82]],
+        [[3090,.75],[3290,.70],[3470,.48],[3630,.55],[3790,.85],[3980,.77],[4170,.50],[4350,.56],[4530,.82],[4740,.75],[5000,.70]]
+      ]
+    },
+    {
+      name: 'Glacier Run', skyTop: '#4d91bd', skyBottom: '#d9eff8', far: '#c6e2ed', near: '#8bbbd0', length: 5000,
+      sections: [
+        [[0,.79],[150,.75],[320,.50],[470,.55],[620,.89],[800,.83],[970,.45],[1120,.52],[1280,.85]],
+        [[1540,.76],[1720,.64],[1880,.43],[2040,.50],[2200,.88],[2380,.82],[2540,.46],[2700,.53],[2860,.87]],
+        [[3110,.77],[3290,.60],[3460,.42],[3620,.49],[3780,.90],[3980,.82],[4160,.45],[4340,.51],[4520,.86],[4720,.76],[5000,.72]]
+      ]
+    }
+  ];
+  LEVELS.forEach((level, i) => {
+    const option = document.createElement('option');
+    option.value = i; option.textContent = `${i + 1}. ${level.name}`; levelSelect.appendChild(option);
+  });
+
+  let W, H, levelIndex = 0, score = 0, best = Number(localStorage.getItem('powderFlipBest') || 0);
+  let finished = false;
+  const keys = new Set();
+  const skier = { x: 80, y: 0, vx: 220, vy: 0, angle: 0, grounded: true, airTime: 0, crashed: false };
+  bestEl.textContent = best;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize); resize();
+
+  // Return the snow surface at a world x-coordinate, or null inside a gap.
+  function groundY(x) {
+    const sections = LEVELS[levelIndex].sections;
+    for (const points of sections) {
+      if (x < points[0][0] || x > points[points.length - 1][0]) continue;
+      for (let i = 0; i < points.length - 1; i++) {
+        const [x1, y1] = points[i], [x2, y2] = points[i + 1];
+        if (x >= x1 && x <= x2) {
+          const t = (x - x1) / (x2 - x1);
+          // Linear ramps keep the crisp, readable silhouette of a stunt track.
+          return H * (y1 + (y2 - y1) * t);
+        }
+      }
+      return H * points[points.length - 1][1];
+    }
+    return null;
+  }
+
+  // Track slope in screen-space pixels per horizontal pixel. A negative
+  // slope points up the hill; a positive slope points down it.
+  function groundSlope(x) {
+    const sections = LEVELS[levelIndex].sections;
+    for (const points of sections) {
+      if (x < points[0][0] || x > points[points.length - 1][0]) continue;
+      for (let i = 0; i < points.length - 1; i++) {
+        const [x1, y1] = points[i], [x2, y2] = points[i + 1];
+        if (x >= x1 && x <= x2) return H * (y2 - y1) / (x2 - x1);
+      }
+    }
+    return 0;
+  }
+
+  function launchFromSlope(slope, jumpBoost = 0) {
+    skier.grounded = false;
+    skier.airTime = 0;
+    // Keep the launch velocity tangent to the snow. Faster approaches and
+    // steeper takeoffs therefore produce a longer, higher flight.
+    skier.vy = skier.vx * slope - jumpBoost;
+    skier.angle = Math.atan(slope);
+  }
+
+  function reset(keepScore = false) {
+    skier.x = 80; skier.y = groundY(skier.x) - 20; skier.vx = 220; skier.vy = 0;
+    skier.angle = 0; skier.grounded = true; skier.airTime = 0; skier.crashed = false;
+    finished = false;
+    if (!keepScore) { score = 0; scoreEl.textContent = score; }
+    messageEl.style.display = 'none'; updateProgress();
+  }
+  function updateProgress() {
+    const length = LEVELS[levelIndex].length;
+    const pct = Math.min(100, (skier.x / length) * 100);
+    progressBar.style.width = `${pct}%`;
+    distanceEl.textContent = `${Math.max(0, Math.ceil(length - skier.x))} m to the finish`;
+  }
+  function setKey(key, down) {
+    if (down) keys.add(key); else keys.delete(key);
+    if (key === 'Space' && down && skier.grounded && !skier.crashed && !finished) {
+      launchFromSlope(groundSlope(skier.x), 360);
+    }
+  }
+  window.addEventListener('keydown', e => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+    if (e.key.toLowerCase() === 'r') reset();
+    if (e.key.toLowerCase() === 'n' && finished) nextLevel();
+    setKey(e.key === ' ' ? 'Space' : e.key, true);
+  });
+  window.addEventListener('keyup', e => setKey(e.key === ' ' ? 'Space' : e.key, false));
+  window.addEventListener('blur', () => keys.clear());
+  document.querySelectorAll('button[data-key]').forEach(button => {
+    const key = button.dataset.key;
+    button.addEventListener('pointerdown', e => { e.preventDefault(); button.setPointerCapture(e.pointerId); setKey(key, true); });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(event, () => setKey(key, false));
+  });
+  levelSelect.addEventListener('change', () => { levelIndex = Number(levelSelect.value); reset(); });
+
+  function crash() {
+    skier.crashed = true;
+    messageEl.innerHTML = 'WIPEOUT!<br><small>Press R to retry this trail</small>';
+    messageEl.style.display = 'block';
+  }
+  function nextLevel() {
+    levelIndex = (levelIndex + 1) % LEVELS.length;
+    levelSelect.value = levelIndex; reset(true);
+  }
+  function update(dt) {
+    if (skier.crashed || finished) return;
+    if (keys.has('ArrowUp')) skier.vx += 300 * dt;
+    if (keys.has('ArrowDown')) skier.vx -= 420 * dt;
+    skier.vx = Math.max(90, Math.min(620, skier.vx));
+    const spin = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+
+    let ranOffEdge = false;
+    let tookOff = false;
+    if (skier.grounded) {
+      const currentSlope = groundSlope(skier.x);
+      const trackAngle = Math.atan(currentSlope);
+      skier.angle += (trackAngle + spin * .35 - skier.angle) * Math.min(1, dt * 5);
+      const nextX = skier.x + skier.vx * dt;
+      const nextSnow = groundY(nextX);
+      if (nextSnow === null) {
+        // Leave a section with the velocity of its final ramp segment.
+        skier.y = (groundY(skier.x) ?? skier.y + 20) - 20;
+        skier.x = nextX;
+        launchFromSlope(currentSlope);
+        ranOffEdge = true;
+        tookOff = true;
+      } else {
+        const nextSlope = groundSlope(nextX);
+        skier.x = nextX;
+        skier.y = nextSnow - 20;
+        // A sharpening uphill-to-downhill transition is a natural hilltop
+        // takeoff. Small terrain changes remain grounded for a smooth ride.
+        if (currentSlope < -.04 && nextSlope - currentSlope > .25) {
+          launchFromSlope(currentSlope);
+          tookOff = true;
+        }
+      }
+    }
+    if (!skier.grounded) {
+      skier.angle += spin * 4.2 * dt;
+      skier.vy += 1050 * dt; skier.y += skier.vy * dt;
+      if (!ranOffEdge && !tookOff) skier.x += skier.vx * dt;
+      skier.airTime += dt;
+      const snow = groundY(skier.x);
+      if (snow !== null && skier.y + 18 >= snow && skier.vy > 0) {
+        const landingTrackAngle = Math.atan(groundSlope(skier.x));
+        const landedAngle = Math.atan2(Math.sin(skier.angle - landingTrackAngle), Math.cos(skier.angle - landingTrackAngle));
+        if (Math.abs(landedAngle) > .9) { crash(); return; }
+        const flips = Math.floor(Math.abs(skier.angle) / (Math.PI * 2));
+        score += flips * 250 + Math.floor(skier.airTime * 100);
+        scoreEl.textContent = score;
+        if (score > best) { best = score; bestEl.textContent = best; localStorage.setItem('powderFlipBest', best); }
+        skier.grounded = true; skier.vy = 0; skier.y = snow - 20; skier.angle = landingTrackAngle;
+      }
+    }
+    if (skier.y > H + 100) { crash(); return; }
+    updateProgress();
+    if (skier.x >= LEVELS[levelIndex].length) {
+      finished = true;
+      messageEl.innerHTML = 'TRAIL COMPLETE!<br><small>Press N for the next trail · R to replay</small>';
+      messageEl.style.display = 'block';
+    }
+  }
+
+  function drawMountainLayer(color, offset, scale, baseY) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 10; x += 8) {
+      const wx = x + skier.x * offset;
+      ctx.lineTo(x, baseY + Math.sin(wx * scale) * 40 + Math.sin(wx * scale * .43) * 30);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+  function drawSnowTrack() {
+    const sections = LEVELS[levelIndex].sections;
+    for (const points of sections) {
+      const start = Math.max(points[0][0], skier.x - 180);
+      const end = Math.min(points[points.length - 1][0], skier.x + W - 180);
+      if (start > end) continue;
+      const screenX = x => x - skier.x + 180;
+      const step = 5;
+      ctx.beginPath(); ctx.moveTo(screenX(start), H);
+      for (let x = start; x < end; x += step) ctx.lineTo(screenX(x), groundY(x));
+      ctx.lineTo(screenX(end), groundY(end)); ctx.lineTo(screenX(end), H); ctx.closePath();
+      ctx.fillStyle = '#f8fdff'; ctx.fill();
+      ctx.beginPath();
+      for (let x = start; x < end; x += step) {
+        const px = screenX(x), py = groundY(x);
+        if (x === start) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.lineTo(screenX(end), groundY(end));
+      ctx.strokeStyle = '#91c9e0'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.beginPath();
+      for (let x = start; x < end; x += step) {
+        const px = screenX(x), py = groundY(x) + 7;
+        if (x === start) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.lineTo(screenX(end), groundY(end) + 7);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+  function draw() {
+    const l = LEVELS[levelIndex];
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, l.skyTop); sky.addColorStop(1, l.skyBottom);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff5c4'; ctx.beginPath(); ctx.arc(W - 100, 88, 34, 0, Math.PI * 2); ctx.fill();
+    drawMountainLayer(l.far, .13, .004, H * .45);
+    drawMountainLayer(l.near, .27, .006, H * .54);
+    drawSnowTrack();
+
+    const remaining = l.length - skier.x;
+    if (remaining < W - 180) {
+      const fx = 180 + remaining, fy = groundY(l.length) ?? H * .72;
+      ctx.strokeStyle = '#334c62'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 72); ctx.stroke();
+      ctx.fillStyle = '#ef704b'; ctx.beginPath(); ctx.moveTo(fx, fy - 72); ctx.lineTo(fx + 38, fy - 60); ctx.lineTo(fx, fy - 48); ctx.closePath(); ctx.fill();
+    }
+
+    ctx.save(); ctx.translate(180, skier.y); ctx.rotate(skier.angle);
+    ctx.strokeStyle = '#e64b35'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-29, 18); ctx.lineTo(29, 18); ctx.stroke();
+    ctx.strokeStyle = '#17365a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(-3, -19); ctx.lineTo(-12, -29); ctx.moveTo(-3, -19); ctx.lineTo(11, -27); ctx.stroke();
+    ctx.fillStyle = '#ffd2a1'; ctx.beginPath(); ctx.arc(-3, -36, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ef704b'; ctx.beginPath(); ctx.arc(-4, -39, 8, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#536d82'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-13, -28); ctx.lineTo(-25, 13); ctx.moveTo(10, -27); ctx.lineTo(24, 12); ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#17365a'; ctx.font = 'bold 15px system-ui';
+    ctx.fillText(`${Math.round(skier.vx)} km/h`, W - 105, 28);
+  }
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, .033); last = now;
+    update(dt); draw(); requestAnimationFrame(frame);
+  }
+  reset(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
